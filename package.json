@@ -1,0 +1,20 @@
+{
+  "name": "mona-art",
+  "private": true,
+  "packageManager": "pnpm@10.32.1",
+  "scripts": {
+    "dev": "pnpm -r --parallel dev",
+    "build": "pnpm -r build",
+    "lint": "pnpm -r lint",
+    "typecheck": "pnpm -r typecheck",
+    "test": "pnpm -r test",
+    "test:e2e": "pnpm --filter @mona/web test:e2e"
+  },
+  "devDependencies": {
+    "typescript": "~5.9.3",
+    "eslint": "^9",
+    "typescript-eslint": "^8",
+    "prettier": "^3",
+    "@types/node": "^24"
+  }
+}

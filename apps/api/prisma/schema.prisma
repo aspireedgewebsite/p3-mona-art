@@ -1,0 +1,270 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  notifications Notification[]
+  id            String                 @id @default(uuid()) @db.Uuid
+  email         String                 @unique
+  name          String
+  phone         String
+  password      String
+  verified      Boolean                @default(false)
+  admin         Boolean                @default(false)
+  sessions      Session[]
+  codes         EmailVerification[]
+  orders        Order[]
+  requests      CustomArtworkRequest[]
+  wishlist      WishlistItem[]
+  createdAt     DateTime               @default(now())
+}
+
+model Session {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @db.Uuid
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  digest    String   @unique
+  expiresAt DateTime
+
+  @@index([userId])
+}
+
+model EmailVerification {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @db.Uuid
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  purpose   String
+  digest    String
+  expiresAt DateTime
+
+  @@unique([userId, purpose])
+}
+
+model Artwork {
+  id          String         @id @default(uuid()) @db.Uuid
+  slug        String         @unique
+  title       String
+  description String
+  category    String
+  medium      String
+  dimensions  String
+  image       String
+  alt         String
+  price       Int
+  stock       Int
+  published   Boolean        @default(false)
+  portfolio   Boolean        @default(false)
+  featured    Boolean        @default(false)
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+  items       OrderItem[]
+  wishlist    WishlistItem[]
+
+  @@index([published, category])
+}
+
+model WishlistItem {
+  userId    String  @db.Uuid
+  artworkId String  @db.Uuid
+  user      User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  artwork   Artwork @relation(fields: [artworkId], references: [id], onDelete: Cascade)
+
+  @@id([userId, artworkId])
+}
+
+model Order {
+  id          String               @id @default(uuid()) @db.Uuid
+  userId      String               @db.Uuid
+  user        User                 @relation(fields: [userId], references: [id])
+  status      String               @default("PENDING_PAYMENT")
+  total       Int
+  shipping    Int
+  address     Json
+  tracking    String?
+  checkoutKey String               @db.Uuid
+  createdAt   DateTime             @default(now())
+  items       OrderItem[]
+  history     OrderStatusHistory[]
+  payment     Payment?
+
+  @@unique([userId, checkoutKey])
+  @@index([userId, createdAt])
+}
+
+model OrderItem {
+  id        String  @id @default(uuid()) @db.Uuid
+  orderId   String  @db.Uuid
+  order     Order   @relation(fields: [orderId], references: [id])
+  artworkId String  @db.Uuid
+  artwork   Artwork @relation(fields: [artworkId], references: [id])
+  title     String
+  unitPrice Int
+  quantity  Int
+}
+
+model OrderStatusHistory {
+  id        String   @id @default(uuid()) @db.Uuid
+  orderId   String   @db.Uuid
+  order     Order    @relation(fields: [orderId], references: [id])
+  status    String
+  createdAt DateTime @default(now())
+}
+
+model CustomArtworkRequest {
+  finalArtwork DigitalProduct?
+  id           String                       @id @default(uuid()) @db.Uuid
+  userId       String                       @db.Uuid
+  user         User                         @relation(fields: [userId], references: [id])
+  title        String
+  details      Json
+  status       String                       @default("SUBMITTED")
+  createdAt    DateTime                     @default(now())
+  attachments  CustomRequestAttachment[]
+  quotations   Quotation[]
+  progress     ArtworkProgress[]
+  messages     Message[]
+  history      CustomRequestStatusHistory[]
+
+  @@index([userId, createdAt])
+}
+
+model CustomRequestAttachment {
+  id        String               @id @default(uuid()) @db.Uuid
+  requestId String               @db.Uuid
+  request   CustomArtworkRequest @relation(fields: [requestId], references: [id])
+  mime      String
+  bytes     Bytes
+  createdAt DateTime             @default(now())
+}
+
+model CustomRequestStatusHistory {
+  id        String               @id @default(uuid()) @db.Uuid
+  requestId String               @db.Uuid
+  request   CustomArtworkRequest @relation(fields: [requestId], references: [id])
+  status    String
+  createdAt DateTime             @default(now())
+}
+
+model Quotation {
+  id          String               @id @default(uuid()) @db.Uuid
+  requestId   String               @db.Uuid
+  request     CustomArtworkRequest @relation(fields: [requestId], references: [id])
+  description String
+  total       Int
+  advance     Int
+  revisions   Int
+  expiresAt   DateTime
+  status      String               @default("SENT")
+  createdAt   DateTime             @default(now())
+  payments    Payment[]
+}
+
+model ArtworkProgress {
+  id           String               @id @default(uuid()) @db.Uuid
+  requestId    String               @db.Uuid
+  request      CustomArtworkRequest @relation(fields: [requestId], references: [id])
+  note         String
+  attachmentId String?              @db.Uuid
+  createdAt    DateTime             @default(now())
+}
+
+model Message {
+  id        String               @id @default(uuid()) @db.Uuid
+  requestId String               @db.Uuid
+  request   CustomArtworkRequest @relation(fields: [requestId], references: [id])
+  studio    Boolean
+  body      String
+  createdAt DateTime             @default(now())
+}
+
+model Payment {
+  id            String     @id @default(uuid()) @db.Uuid
+  orderId       String?    @unique @db.Uuid
+  order         Order?     @relation(fields: [orderId], references: [id])
+  quotationId   String?    @db.Uuid
+  quotation     Quotation? @relation(fields: [quotationId], references: [id])
+  stage         String
+  amount        Int
+  providerOrder String?    @unique
+  captureId     String?    @unique
+  paidAt        DateTime?
+
+  @@unique([quotationId, stage])
+}
+
+model WebsiteSetting {
+  key       String   @id
+  value     Json
+  updatedAt DateTime @updatedAt
+}
+
+model Expense {
+  id          String   @id @default(uuid()) @db.Uuid
+  category    String
+  description String
+  amount      Int
+  createdAt   DateTime @default(now())
+}
+
+model AuditLog {
+  id        String   @id @default(uuid()) @db.Uuid
+  actorId   String   @db.Uuid
+  action    String
+  target    String
+  createdAt DateTime @default(now())
+}
+
+model PublicMedia {
+  id        String   @id @default(uuid()) @db.Uuid
+  mime      String
+  bytes     Bytes
+  createdAt DateTime @default(now())
+}
+
+model Invoice {
+  id        String   @id @default(uuid()) @db.Uuid
+  source    String   @unique
+  number    Int      @unique @default(autoincrement())
+  snapshot  Json
+  createdAt DateTime @default(now())
+}
+
+model Notification {
+  id        String    @id @default(uuid()) @db.Uuid
+  userId    String    @db.Uuid
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title     String
+  href      String
+  readAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([userId, createdAt])
+}
+
+model DigitalProduct {
+  id        String               @id @default(uuid()) @db.Uuid
+  requestId String               @unique @db.Uuid
+  request   CustomArtworkRequest @relation(fields: [requestId], references: [id])
+  mime      String
+  bytes     Bytes
+  limit     Int                  @default(10)
+  createdAt DateTime             @default(now())
+  downloads DigitalDownload[]
+}
+
+model DigitalDownload {
+  id        String         @id @default(uuid()) @db.Uuid
+  productId String         @db.Uuid
+  product   DigitalProduct @relation(fields: [productId], references: [id], onDelete: Cascade)
+  userId    String         @db.Uuid
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime       @default(now())
+
+  @@index([productId, usedAt])
+}
